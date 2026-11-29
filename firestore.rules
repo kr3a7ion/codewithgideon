@@ -591,9 +591,7 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /sessions/{sessionId} {
-        // TEMPORARY (APK compatibility): mobile v1.0.0 lists every session in
-        // the cohort - even for students who haven't paid yet - and hides
-        // locked weeks on the device. A rule        // Paid students read published classes of their own intake and
+        // Paid students read published classes of their own intake and
         // course, up to the weeks they paid for. Queries must carry the same
         // filters (pathId, isPublished == true, week <= paid weeks), as the
         // website and app v1.1 do. Join links and recordings stay hidden
@@ -603,7 +601,11 @@ service cloud.firestore {
             && ownsCohort(cohortId)
             && resource.data.isPublished == true
             && resource.data.week <= studentProfile().weeksToCommit
-            && studentMatchesSessionPath(resource.data));tedAt == resource.data.createdAt;
+            && studentMatchesSessionPath(resource.data));
+        allow create: if isAdmin() && validSession(request.resource.data);
+        allow update: if isAdmin()
+          && validSession(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isAdmin();
       }
 
