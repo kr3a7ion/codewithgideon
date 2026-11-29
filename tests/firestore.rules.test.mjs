@@ -297,8 +297,13 @@ test("portfolio and packages: visitors see published, admins manage", async () =
 
 // ---------------- sessions ----------------
 
-test("mobile v1.0.0: paid student lists all sessions in own cohort", async () => {
-  await assertSucceeds(getDocs(collection(db("paid"), `cohorts/${COHORT}/sessions`)));
+test("unfiltered session list is refused, even for a paid student", async () => {
+  await assertFails(getDocs(collection(db("paid"), `cohorts/${COHORT}/sessions`)));
+});
+
+test("paid student can't read a week they haven't paid for", async () => {
+  await assertFails(getDoc(doc(db("paid"), `cohorts/${COHORT}/sessions/W05`)));
+  await assertSucceeds(getDoc(doc(db("paid"), `cohorts/${COHORT}/sessions/W04`)));
 });
 
 test("web: paid student runs the filtered unlocked-sessions query", async () => {
@@ -311,15 +316,30 @@ test("web: paid student runs the filtered unlocked-sessions query", async () => 
   )));
 });
 
+const unlockedQuery = (uid, cohort = COHORT) => query(
+  collection(db(uid), `cohorts/${cohort}/sessions`),
+  where("pathId", "==", PATH_ID),
+  where("isPublished", "==", true),
+  where("week", "<=", 4),
+  orderBy("week", "asc"),
+);
+
 test("pending top-up does not lock a paid student out of sessions", async () => {
-  await assertSucceeds(getDocs(collection(db("topupPending"), `cohorts/${COHORT}/sessions`)));
+  await assertSucceeds(getDocs(unlockedQuery("topupPending")));
 });
 
-// TEMPORARY while mobile v1.0.0 is installed: an unpaid student registered in
-// the cohort can list its sessions (the app hides locked weeks). When the
-// strict rule is switched on, change this to assertFails.
-test("TEMPORARY: unpaid student in the cohort can list sessions (APK v1.0.0)", async () => {
-  await assertSucceeds(getDocs(collection(db("pending"), `cohorts/${COHORT}/sessions`)));
+test("unpaid student can't read classes, even with the app's query", async () => {
+  await assertFails(getDocs(unlockedQuery("pending")));
+  await assertFails(getDoc(doc(db("pending"), `cohorts/${COHORT}/sessions/W01`)));
+});
+
+test("unpaid student can't reach another intake's classes by switching intake", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "users/pending"), student("pending", {
+      status: "Pending", cohortKey: OTHER_COHORT,
+    }));
+  });
+  await assertFails(getDocs(unlockedQuery("pending", OTHER_COHORT)));
 });
 
 test("student with no profile cannot read sessions", async () => {
@@ -327,7 +347,7 @@ test("student with no profile cannot read sessions", async () => {
 });
 
 test("student cannot read another cohort's sessions", async () => {
-  await assertFails(getDocs(collection(db("paid"), `cohorts/${OTHER_COHORT}/sessions`)));
+  await assertFails(getDocs(unlockedQuery("paid", OTHER_COHORT)));
 });
 
 test("signed-out visitors cannot read sessions", async () => {
@@ -343,8 +363,9 @@ test("student reads own cohort announcements only", async () => {
 
 // ---------------- resources / community ----------------
 
-test("mobile v1.0.0: registered student lists all resources", async () => {
-  await assertSucceeds(getDocs(query(collection(db("paid"), "resources"), orderBy("updatedAt", "desc"))));
+test("listing every resource (drafts included) is refused", async () => {
+  await assertFails(getDocs(collection(db("paid"), "resources")));
+  await assertFails(getDoc(doc(db("paid"), "resources/r2")));
 });
 
 test("web: published resources query", async () => {
@@ -355,8 +376,9 @@ test("signed-out visitors cannot read resources", async () => {
   await assertFails(getDocs(collection(db(null), "resources")));
 });
 
-test("mobile v1.0.0: community spaces ordered by sortOrder", async () => {
-  await assertSucceeds(getDocs(query(collection(db("paid"), "communitySpaces"), orderBy("sortOrder"))));
+test("community rooms: published only", async () => {
+  await assertSucceeds(getDocs(query(collection(db("paid"), "communitySpaces"), where("isPublished", "==", true))));
+  await assertFails(getDocs(query(collection(db("paid"), "communitySpaces"), orderBy("sortOrder"))));
 });
 
 // ---------------- mentor chat ----------------

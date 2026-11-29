@@ -6,6 +6,7 @@ import {FieldValue} from "firebase-admin/firestore";
 import {db} from "./admin.js";
 import {enforceRateLimit, normalizeSpaces} from "./rateLimit.js";
 import {cleanAttachments} from "./attachments.js";
+import {clientIp} from "./hire.js";
 
 // Payments live in their own module; names and URLs are unchanged.
 export {
@@ -54,6 +55,10 @@ type MentorThreadStatus = "new" | "read" | "resolved";
 const isValidEmail = (value: string): boolean => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 };
+
+/** A client message id safe to use as a Firestore document id. */
+export const isSafeMessageId = (value: string): boolean =>
+  /^[A-Za-z0-9_.:-]{8,160}$/.test(value) && !value.includes("..");
 
 const buildMentorThreadId = (studentUid: string): string => {
   const sanitize = (value: string) =>
@@ -105,6 +110,8 @@ export const sendContactMessage = onCall(
     }
 
     await enforceRateLimit("contact", email, 5, 60 * 60 * 1000);
+    // Also per sender, so a bot changing the email each time is stopped.
+    await enforceRateLimit("contact-ip", clientIp(request.rawRequest as any), 10, 60 * 60 * 1000);
 
     try {
       const docRef = await db.collection("contactMessages").add({
@@ -165,7 +172,10 @@ export const sendMentorRequest = onCall(
     const typed = normalizeSpaces(String(data.message ?? ""));
     // A screenshot can be sent on its own.
     const message = typed || (attachments.length ? "Sent a screenshot" : "");
-    const clientMessageId = normalizeSpaces(String(data.clientMessageId ?? ""));
+    // The app's own message id lets a retry land on the same message. Only
+    // a plain id is used; anything else gets a fresh id instead.
+    const rawClientId = normalizeSpaces(String(data.clientMessageId ?? ""));
+    const clientMessageId = isSafeMessageId(rawClientId) ? rawClientId : "";
     const contextType = normalizeSpaces(String(data.contextType ?? "")).toLowerCase();
     const sessionId = normalizeSpaces(String(data.sessionId ?? ""));
     const sessionTitle = normalizeSpaces(String(data.sessionTitle ?? ""));
@@ -261,7 +271,13 @@ export const sendMentorRequest = onCall(
       };
 
       await db.runTransaction(async (transaction) => {
-        const existing = await transaction.get(threadRef);
+        const [existing, existingMessage] = await Promise.all([
+          transaction.get(threadRef),
+          transaction.get(messageRef),
+        ]);
+        // Already saved (a retry), or the id belongs to another message such
+        // as Gideon's reply: never overwrite it.
+        if (existingMessage.exists) return;
         transaction.set(threadRef, {
           ...basePayload,
           ...(existing.exists ? {} : {createdAt: now}),

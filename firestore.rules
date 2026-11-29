@@ -177,11 +177,10 @@ service cloud.firestore {
     }
 
     match /resources/{resourceId} {
-      // TEMPORARY (APK compatibility): mobile v1.0.0 lists the whole
-      // collection and filters on the device, which Firestore rejects if the
-      // rule depends on isPublished. After the updated APK is out, change to:
-      //   isAdmin() || (hasUserProfile() && resource.data.isPublished == true)
-      allow read: if isAdmin() || hasUserProfile();
+      // Students see published files only. Queries must filter on
+      // isPublished == true (the website and app v1.1 do).
+      allow read: if isAdmin()
+        || (hasUserProfile() && resource.data.isPublished == true);
       allow create: if isAdmin() && validResource(request.resource.data);
       allow update: if isAdmin()
         && validResource(request.resource.data)
@@ -217,10 +216,9 @@ service cloud.firestore {
     }
 
     match /communitySpaces/{spaceId} {
-      // TEMPORARY (APK compatibility), same as resources. After the updated
-      // APK is out, change to:
-      //   isAdmin() || (signedIn() && resource.data.isPublished == true)
-      allow read: if isAdmin() || signedIn();
+      // Published rooms only; queries filter on isPublished == true.
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.isPublished == true);
       allow create: if isAdmin() && validCommunitySpace(request.resource.data);
       allow update: if isAdmin()
         && validCommunitySpace(request.resource.data)
@@ -593,20 +591,17 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /sessions/{sessionId} {
-        // TEMPORARY (APK compatibility): mobile v1.0.0 lists every session in
-        // the cohort - even for students who haven't paid yet - and hides
-        // locked weeks on the device. A rule that looks at the session's
-        // fields or the payment status makes that whole query fail and the
-        // app's dashboard shows an error, so for now any student registered
-        // in the cohort can read its sessions (this matches how v1.0.0 was
-        // built). After the updated APK is out, replace the student branch
-        // with:
-        //   isCompleteStudent()
-        //   && ownsCohort(cohortId)
-        //   && resource.data.isPublished == true
-        //   && resource.data.week <= studentProfile().weeksToCommit
-        //   && studentMatchesSessionPath(resource.data)
-        allow read: if isAdmin() || ownsCohort(cohortId);
+        // Paid students read published classes of their own intake and
+        // course, up to the weeks they paid for. Queries must carry the same
+        // filters (pathId, isPublished == true, week <= paid weeks), as the
+        // website and app v1.1 do. Join links and recordings stay hidden
+        // from anyone who hasn't paid.
+        allow read: if isAdmin()
+          || (isCompleteStudent()
+            && ownsCohort(cohortId)
+            && resource.data.isPublished == true
+            && resource.data.week <= studentProfile().weeksToCommit
+            && studentMatchesSessionPath(resource.data));
         allow create: if isAdmin() && validSession(request.resource.data);
         allow update: if isAdmin()
           && validSession(request.resource.data)
