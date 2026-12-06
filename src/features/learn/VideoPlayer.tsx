@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ExternalLink, PlayCircle, RotateCcw } from "lucide-react";
+import { ExternalLink, Maximize, Minimize, Pause, Play, PlayCircle, RotateCcw, RotateCw } from "lucide-react";
 import { cn } from "../../ui";
 import { clock, type VideoSource, youtubeThumb } from "./video";
 
@@ -13,6 +13,7 @@ type YTPlayer = {
   getPlayerState(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
+  pauseVideo(): void;
   destroy(): void;
 };
 type YTNamespace = {
@@ -70,6 +71,14 @@ export const VideoPlayer: React.FC<{
   const progressRef = useRef(onProgress);
   progressRef.current = onProgress;
   const [failed, setFailed] = useState(false);
+  // Our own controls over YouTube's (same as the app): the video is covered,
+  // so its title, logo, share and "Watch on YouTube" can't be reached.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isFull, setIsFull] = useState(false);
   // YouTube waits for a tap before loading the player: lighter pages, and
   // nothing autoplays.
   // The resume point is fixed when play is pressed, so saving progress
@@ -105,9 +114,16 @@ export const VideoPlayer: React.FC<{
           videoId: ytId,
           width: "100%",
           height: "100%",
-          playerVars: { start: startFrom, autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3 },
+          // controls 0 / disablekb / fs 0: YouTube's own bar, keys and full
+          // screen are off; ours sit on top.
+          playerVars: { start: startFrom, autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3 },
           events: {
+            onReady: () => {
+              setReady(true);
+              setDuration(playerRef.current?.getDuration() || 0);
+            },
             onStateChange: (e: { data: number }) => {
+              setPlaying(e.data === YT.PlayerState.PLAYING);
               window.clearInterval(timer);
               if (e.data === YT.PlayerState.PLAYING) timer = window.setInterval(() => report(), SAVE_EVERY_MS);
               else if (e.data === YT.PlayerState.ENDED) report(true);
@@ -120,9 +136,22 @@ export const VideoPlayer: React.FC<{
       .catch(() => !cancelled && setFailed(true));
     const onHide = () => document.visibilityState === "hidden" && report();
     document.addEventListener("visibilitychange", onHide);
+    // Moves our bar and clock along.
+    const tick = window.setInterval(() => {
+      const p = playerRef.current;
+      if (!p) return;
+      try {
+        setPosition(p.getCurrentTime() || 0);
+        const d = p.getDuration() || 0;
+        if (d) setDuration(d);
+      } catch {
+        /* not ready yet */
+      }
+    }, 500);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearInterval(tick);
       document.removeEventListener("visibilitychange", onHide);
       report();
       try {
@@ -135,8 +164,26 @@ export const VideoPlayer: React.FC<{
     };
   }, [ytId, startFrom]);
 
+  useEffect(() => {
+    const onChange = () => setIsFull(document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
   const frame = "relative aspect-video w-full overflow-hidden rounded-[20px] bg-slate-950";
-  const watchUrl = source.kind === "youtube" ? `https://www.youtube.com/watch?v=${source.id}${ytStart ? `&t=${ytStart}s` : ""}` : source.kind === "drive" ? `https://drive.google.com/file/d/${source.id}/view` : source.url;
+  // Never a YouTube address: those recordings only play in the page.
+  const watchUrl = source.kind === "drive" ? `https://drive.google.com/file/d/${source.id}/view` : source.kind === "youtube" ? "" : source.url;
+
+  if (failed && source.kind === "youtube") {
+    // No link out: a YouTube recording stays inside the class page.
+    return (
+      <div className={cn(frame, "flex flex-col items-center justify-center gap-3 px-6 text-center", className)}>
+        <PlayCircle className="h-10 w-10 text-teal-300" aria-hidden />
+        <p className="max-w-sm text-[15px] font-semibold text-white">This recording can't play right now.</p>
+        <p className="max-w-sm text-sm text-slate-300">Refresh the page, or message Gideon if it keeps happening.</p>
+      </div>
+    );
+  }
 
   if (failed || source.kind === "link") {
     return (
@@ -202,10 +249,84 @@ export const VideoPlayer: React.FC<{
   }
 
   // YouTube
+  const p = playerRef.current;
+  const seek = (to: number) => {
+    const next = Math.max(0, Math.min(duration || to, to));
+    p?.seekTo(next, true);
+    setPosition(next);
+  };
+  const toggle = () => {
+    if (!p) return;
+    if (playing) p.pauseVideo();
+    else p.playVideo();
+  };
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frameRef.current?.requestFullscreen?.();
+  };
+  const iconBtn =
+    "flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-200";
+
   return (
-    <div className={cn(frame, className)}>
-      <div ref={hostRef} className="absolute inset-0 [&>div]:h-full [&>div]:w-full [&_iframe]:h-full [&_iframe]:w-full" />
-      {!started ? (
+    <div
+      ref={frameRef}
+      className={cn(frame, isFull && "rounded-none", className)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div ref={hostRef} className="pointer-events-none absolute inset-0 [&>div]:h-full [&>div]:w-full [&_iframe]:h-full [&_iframe]:w-full" />
+      {started ? (
+        <div className="group/controls absolute inset-0 flex flex-col">
+          {/* Covers the video: clicks play or pause and never reach YouTube. */}
+          <button
+            type="button"
+            onClick={toggle}
+            disabled={!ready}
+            aria-label={playing ? "Pause" : "Play"}
+            className="flex flex-1 items-center justify-center focus-visible:outline-none"
+          >
+            {ready && !playing ? (
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-blue-950 shadow-lg">
+                <Play className="ml-1 h-8 w-8" fill="currentColor" aria-hidden />
+              </span>
+            ) : null}
+          </button>
+          <div
+            className={cn(
+              "bg-gradient-to-t from-slate-950/80 to-transparent px-4 pb-3 pt-6 transition-opacity",
+              playing ? "opacity-0 focus-within:opacity-100 group-hover/controls:opacity-100" : "opacity-100",
+            )}
+          >
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, Math.floor(duration))}
+              value={Math.floor(position)}
+              disabled={!ready}
+              onChange={(e) => seek(Number(e.target.value))}
+              aria-label="Position in the recording"
+              aria-valuetext={`${clock(position)} of ${clock(duration)}`}
+              className="h-1.5 w-full cursor-pointer accent-orange-500"
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <button type="button" onClick={() => seek(position - 10)} disabled={!ready} aria-label="Back 10 seconds" className={iconBtn}>
+                <RotateCcw className="h-4 w-4" aria-hidden />
+              </button>
+              <button type="button" onClick={toggle} disabled={!ready} aria-label={playing ? "Pause" : "Play"} className={iconBtn}>
+                {playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+              </button>
+              <button type="button" onClick={() => seek(position + 10)} disabled={!ready} aria-label="Forward 10 seconds" className={iconBtn}>
+                <RotateCw className="h-4 w-4" aria-hidden />
+              </button>
+              <span className="ml-1 text-xs font-bold tabular-nums text-white">
+                {clock(position)} <span className="text-teal-300">/ {clock(duration)}</span>
+              </span>
+              <button type="button" onClick={toggleFull} aria-label={isFull ? "Exit full screen" : "Full screen"} className={cn(iconBtn, "ml-auto")}>
+                {isFull ? <Minimize className="h-4 w-4" aria-hidden /> : <Maximize className="h-4 w-4" aria-hidden />}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
         <button
           type="button"
           onClick={() => setStartFrom(ytStart)}
@@ -228,7 +349,7 @@ export const VideoPlayer: React.FC<{
           </span>
           <span className="sr-only">: {title}</span>
         </button>
-      ) : null}
+      )}
     </div>
   );
 };
