@@ -44,7 +44,7 @@
 
 ```js
 test("unpaid student cannot read class updates, even for a group they put in their record", async () => {
-  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), "users/pendingSneaky"),
       student("pendingSneaky", {status: "Pending", cohortKey: COHORT, cohortId: COHORT}));
   });
@@ -52,7 +52,7 @@ test("unpaid student cannot read class updates, even for a group they put in the
 });
 
 test("paid student with only cohortId still reads own updates", async () => {
-  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
     const s = student("paidIdOnly", {cohortId: COHORT});
     delete s.cohortKey;
     await setDoc(doc(ctx.firestore(), "users/paidIdOnly"), s);
@@ -65,7 +65,7 @@ test("admin reads any group's updates", async () => {
 });
 ```
 
-Use the file's existing env handle and helper names (`testEnv` or equivalent, `student(...)`, `db(...)`) as they're named there.
+The test file names these `env`, `student(uid, overrides)` and `db(uid)`.
 
 - [ ] **Step 2: Run the tests and see the first one fail**
 
