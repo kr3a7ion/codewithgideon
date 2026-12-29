@@ -56,7 +56,7 @@ export const WhatsAppIcon: React.FC<{ className?: string }> = ({ className }) =>
 // Buttons
 // ---------------------------------------------------------------------------
 
-export type Kind = "primary" | "learn" | "hire" | "secondary" | "ghost" | "onDark";
+export type Kind = "primary" | "learn" | "hire" | "secondary" | "ghost" | "onDark" | "danger";
 
 const kinds: Record<Kind, string> = {
   primary: "bg-blue-900 text-white hover:bg-blue-800 dark:bg-white dark:text-blue-900 dark:hover:bg-blue-50",
@@ -66,6 +66,7 @@ const kinds: Record<Kind, string> = {
     "border-[1.5px] border-line-strong bg-white text-blue-900 hover:border-blue-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:hover:border-slate-400",
   ghost: "text-blue-900 hover:bg-blue-900/5 dark:text-white dark:hover:bg-white/10",
   onDark: "border-[1.5px] border-white/30 bg-white/5 text-white hover:bg-white/10",
+  danger: "bg-red-600 text-white hover:bg-red-700",
 };
 
 /** Classes for a link or button in the rebrand style. */

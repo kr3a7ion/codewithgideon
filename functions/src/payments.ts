@@ -262,7 +262,7 @@ const resolveCourseTruth = async (input: {
   return null;
 };
 
-const resolveActiveCohort = async (
+export const resolveActiveCohort = async (
   pathId: string,
   pathTitle: string,
 ): Promise<CohortRef | null> => {

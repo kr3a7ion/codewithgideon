@@ -15,6 +15,7 @@ export type { View } from "./app/views";
 
 const Contact = lazy(() => import("../components/Contact"));
 const PrivacyPolicy = lazy(() => import("../components/PrivacyPolicy"));
+const DeleteAccount = lazy(() => import("../components/DeleteAccount"));
 const TermsOfService = lazy(() => import("../components/TermsOfService"));
 const RefundPolicy = lazy(() => import("../components/RefundPolicy"));
 const Curriculums = lazy(() => import("../components/Curriculums"));
@@ -315,6 +316,7 @@ const AppShell: React.FC = () => {
                 }
               />
               <Route path="privacy" element={<PageMeta title="Privacy Policy"><PrivacyPolicy /></PageMeta>} />
+              <Route path="delete-account" element={<PageMeta title="Delete your account"><DeleteAccount /></PageMeta>} />
               <Route path="terms" element={<PageMeta title="Terms of Service"><TermsOfService /></PageMeta>} />
               <Route path="refund" element={<PageMeta title="Refund Policy"><RefundPolicy /></PageMeta>} />
 

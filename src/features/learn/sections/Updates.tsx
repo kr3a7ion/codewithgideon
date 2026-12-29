@@ -6,6 +6,7 @@ import { mbtn } from "../../../marketing/ui";
 import { Avatar, GroupLabel, Notice } from "../../shared/ui";
 import { useStudent } from "../StudentDataContext";
 import { StudentPageHeader } from "../StudentPageHeader";
+import { ClassTeaserCard } from "../components/ClassTeaserCard";
 import { RowsBone } from "../Skeleton";
 import { ago } from "../time";
 import { EmptyCard, UpdateRow } from "../ui";
@@ -102,6 +103,16 @@ const Updates: React.FC = () => {
 
         {s.cohortMessagesLoading ? (
           <RowsBone count={3} kind="item" />
+        ) : s.classTeaser ? (
+          <ClassTeaserCard
+            action={
+              s.paymentState === "pending" ? (
+                <button type="button" onClick={s.continuePayment} className={mbtn({ kind: "learn" })}>
+                  Finish payment
+                </button>
+              ) : undefined
+            }
+          />
         ) : !s.cohortMessages.length ? (
           <EmptyCard icon={Bell} title="You're all caught up">
             Announcements from Gideon and class reminders show here and in the app.

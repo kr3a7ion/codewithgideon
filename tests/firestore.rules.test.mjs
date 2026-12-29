@@ -475,3 +475,12 @@ test("class reminder messages match the cohort message shape", async () => {
   }));
   await assertSucceeds(getDoc(doc(db("paid"), `cohorts/${COHORT}/messages/reminder1`)));
 });
+
+test("payments kept from a deleted account: admins only", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "deletedAccounts/gone/payments/REF1"), {reference: "REF1"});
+  });
+  await assertSucceeds(getDoc(doc(db("admin1"), "deletedAccounts/gone/payments/REF1")));
+  await assertFails(getDoc(doc(db("paid"), "deletedAccounts/gone/payments/REF1")));
+  await assertFails(getDoc(doc(db("gone"), "deletedAccounts/gone/payments/REF1")));
+});

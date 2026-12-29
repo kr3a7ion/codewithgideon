@@ -20,5 +20,8 @@ export const httpsCallable = (_fns: unknown, name?: string) => async (data?: any
     (globalThis as any).__previewRemoveStudent?.(data?.uid);
     return { data: { ok: true, removed: ["profile, payments and watch progress", "chat", "sign-in"] } };
   }
+  if (name === "getClassTeaser") {
+    return { data: { teaser: { title: "State management with Riverpod", week: 3, startsAtMs: Date.now() + 2 * 86_400_000, timeTba: false } } };
+  }
   return { data: { success: true } };
 };

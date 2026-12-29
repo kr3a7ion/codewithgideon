@@ -26,6 +26,9 @@ export {
 // Admin: add a student yourself, or delete one completely.
 export {adminCreateStudent, adminDeleteStudent} from "./adminStudents.js";
 
+// Students: delete your own account, and the next-class teaser before paying.
+export {deleteMyAccount, getClassTeaser} from "./students.js";
+
 // Website enquiries from the /hire page (no email: a WhatsApp number instead).
 export {sendHireEnquiry} from "./hire.js";
 
