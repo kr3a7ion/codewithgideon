@@ -45,10 +45,11 @@ jobs:
       - name: Install
         run: npm ci
       # Failing test names are also posted as annotations on the Checks tab.
+      # Pinned: firebase-tools 16 needs Java 25.
       - name: Run rules tests in the emulator
         run: |
           set +e
-          npx --yes firebase-tools@latest emulators:exec --only firestore \
+          npx --yes firebase-tools@15 emulators:exec --only firestore \
             --project demo-cwg-rules \
             "node --test --test-reporter=tap tests/*.test.mjs" > rules.tap 2>&1
           code=$?

@@ -375,9 +375,11 @@ export const useStudentData = (
   }, [uid]);
 
   useEffect(() => {
-    if (!uid || !cohortKey) {
+    // Only paid students may read updates, so don't ask before then.
+    if (!uid || !cohortKey || !isEnrolled) {
       setCohortMessages([]);
       setCohortMessagesLoading(false);
+      setNotificationError("");
       return;
     }
     setCohortMessagesLoading(true);
@@ -397,7 +399,7 @@ export const useStudentData = (
         setNotificationError("We couldn't load cohort updates. Please refresh and try again.");
       },
     );
-  }, [uid, cohortKey]);
+  }, [uid, cohortKey, isEnrolled]);
 
   const isMessageUnread = useCallback(
     (message: CohortMessageDoc) =>

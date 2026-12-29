@@ -610,8 +610,10 @@ service cloud.firestore {
       }
 
       match /messages/{messageId} {
+        // Paid only: before paying, a student can write any cohort into
+        // their own record.
         allow read: if isAdmin()
-          || (signedIn() && ownsCohort(cohortId));
+          || (isCompleteStudent() && ownsCohort(cohortId));
         allow create: if isAdmin() && validCohortMessage(request.resource.data, cohortId);
         allow update, delete: if isAdmin();
       }

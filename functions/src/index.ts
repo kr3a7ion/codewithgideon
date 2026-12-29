@@ -150,6 +150,15 @@ export const sendContactMessage = onCall(
   },
 );
 
+// The email on the login, so nobody can write to Gideon under another
+// address. The request's email is only for logins without one.
+export const senderEmail = (tokenEmail: unknown, requestEmail: unknown): string => {
+  const clean = (value: unknown) =>
+    normalizeSpaces(String(value ?? "")).toLowerCase();
+  const login = clean(tokenEmail);
+  return isValidEmail(login) ? login : clean(requestEmail);
+};
+
 export const sendMentorRequest = onCall(
   {
     region: "us-central1",
@@ -167,7 +176,7 @@ export const sendMentorRequest = onCall(
     const data = (request.data || {}) as MentorRequestPayload;
 
     const name = normalizeSpaces(String(data.name ?? ""));
-    const email = normalizeSpaces(String(data.email ?? "")).toLowerCase();
+    const email = senderEmail(request.auth.token?.email, data.email);
     const attachments = cleanAttachments(request.auth.uid, (data as any).attachments);
     const typed = normalizeSpaces(String(data.message ?? ""));
     // A screenshot can be sent on its own.
