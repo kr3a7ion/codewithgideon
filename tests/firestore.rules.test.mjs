@@ -361,6 +361,25 @@ test("student reads own cohort announcements only", async () => {
   await assertFails(getDocs(collection(db("paid"), `cohorts/${OTHER_COHORT}/messages`)));
 });
 
+test("unpaid student cannot read class updates, even for a group they put in their record", async () => {
+  // users/pending is seeded with cohortKey COHORT, as a sign-up could write.
+  await assertFails(getDocs(collection(db("pending"), `cohorts/${COHORT}/messages`)));
+  await assertFails(getDoc(doc(db("pending"), `cohorts/${COHORT}/messages/m1`)));
+});
+
+test("paid student with only cohortId still reads own updates", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const s = student("paidIdOnly", {cohortId: COHORT});
+    delete s.cohortKey;
+    await setDoc(doc(ctx.firestore(), "users/paidIdOnly"), s);
+  });
+  await assertSucceeds(getDocs(collection(db("paidIdOnly"), `cohorts/${COHORT}/messages`)));
+});
+
+test("admin reads any group's updates", async () => {
+  await assertSucceeds(getDocs(collection(db("admin1"), `cohorts/${OTHER_COHORT}/messages`)));
+});
+
 // ---------------- resources / community ----------------
 
 test("listing every resource (drafts included) is refused", async () => {
