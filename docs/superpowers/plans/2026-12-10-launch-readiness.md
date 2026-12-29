@@ -16,7 +16,7 @@
 - Website CI (`npm test` in `functions/`, the rules tests in the emulator, `npm run build`) must stay green.
 - App CI: the "Flutter 3.38.7" job must stay green (analyze with fatal infos, tests, debug APK). "Flutter any" is known red (Gradle 9.3.1 / AGP 9.1.1) and out of scope.
 - Rate-limit copy, verbatim from the spec: "Too many requests. Please wait a bit and try again." (already the text in `enforceRateLimit`).
-- Send limit: 30 messages per 10 minutes per account.
+- Send limit: 20 messages per 10 minutes per account. It already existed in `sendMentorRequest`; this plan only adds its test.
 
 ## Review Focus
 
@@ -114,14 +114,14 @@ Expected: FAIL. `senderEmail` is not a function.
 
 - [ ] **Step 3: Implement `senderEmail` and use it**
 
-Replace the `email` line in `sendMentorRequest` with `const email = senderEmail(request.auth.token?.email, data.email);`. Right after the `unauthenticated` check, add `await enforceRateLimit("mentor", request.auth.uid, 30, 10 * 60 * 1000);`, before any work. It throws `resource-exhausted` with the spec's copy.
+Replace the `email` line in `sendMentorRequest` with `const email = senderEmail(request.auth.token?.email, data.email);`. The limit call is already there, at 20 per 10 minutes; leave it.
 
 - [ ] **Step 4: Run all functions tests**
 
 Run: `cd functions && npm test`
 Expected: PASS, with no failures in the other test files.
 
-- [ ] **Step 5: Commit** — `Chat uses the login email; at most 30 messages in 10 minutes`
+- [ ] **Step 5: Commit** — `Chat uses the login email; test the 20-in-10-minutes limit`
 
 - [ ] **Step 6: Open PR A** (Tasks 1–2) and wait for CI: Build web + functions, and Firestore rules tests, both green.
 

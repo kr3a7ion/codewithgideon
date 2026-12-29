@@ -49,7 +49,7 @@ Code with Gideon is about to take its first paying students on the website and t
 
 **R2. Gideon chat uses the login identity, with a send limit** (audit 2)
 - Given a signed-in account, when it sends a message with a different `email` in the request, then the stored message uses the login token's email.
-- Given one account sends more than 30 messages in 10 minutes, then the next one is refused with "Too many requests. Please wait a bit and try again." and nothing is stored.
+- Given one account sends more than 20 messages in 10 minutes, then the next one is refused with "Too many requests. Please wait a bit and try again." and nothing is stored.
 - A functions test covers the limit.
 
 **R3. Release builds can't use the debug key** (audit 3)
