@@ -69,6 +69,9 @@ export const WATCHED_AT = 0.9;
 /** The placeholder session id the web used before messages had a context. */
 const GENERAL_CHAT_ID = "web-student-chat";
 
+/** The next class, shown before the student has paid. */
+export type ClassTeaser = { title: string; week: number; startsAtMs: number; timeTba: boolean };
+
 type NotificationReadMap = Record<string, { readAt?: any }>;
 
 type ActiveCohort = { cohortId: string; cohortKey: string; label: string };
@@ -400,6 +403,23 @@ export const useStudentData = (
       },
     );
   }, [uid, cohortKey, isEnrolled]);
+
+  // ---------------- next class, before paying ----------------
+  // Unpaid students can't read classes (each carries its join link), so the
+  // server sends only the title and time.
+  const [classTeaser, setClassTeaser] = useState<ClassTeaser | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    setClassTeaser(null);
+    if (!uid || isEnrolled) return;
+    httpsCallable(functions, "getClassTeaser")()
+      .then((res: any) => mounted && setClassTeaser(res.data?.teaser || null))
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [uid, isEnrolled, profile?.pathId, profile?.weeksToCommit]);
 
   const isMessageUnread = useCallback(
     (message: CohortMessageDoc) =>
@@ -744,6 +764,7 @@ export const useStudentData = (
     hasCoursePricing,
     isEnrolled,
     isLocked,
+    classTeaser,
     paidWeeks,
     intendedWeeks,
     progressPercent,

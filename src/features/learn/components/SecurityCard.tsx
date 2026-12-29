@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { BadgeCheck, KeyRound, ShieldAlert } from "lucide-react";
 import { mbtn } from "../../../marketing/ui";
-import { useContactLinks } from "../../../marketing/useContactLinks";
 import { auth } from "../../../../services/firebase";
 import { Card, Notice, Spinner } from "../../shared/ui";
 import { TextField } from "../../join/ui";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
 const friendly = (code: string) =>
   code.includes("wrong-password") || code.includes("invalid-credential")
@@ -19,13 +19,13 @@ const friendly = (code: string) =>
 
 /** How the student signs in, password change, and account deletion. */
 export const SecurityCard: React.FC = () => {
-  const { whatsapp } = useContactLinks();
   const user = auth.currentUser as any;
   const providers: string[] = (user?.providerData || []).map((p: any) => String(p?.providerId || ""));
   const google = providers.includes("google.com");
   const password = providers.includes("password") || !providers.length;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ current: "", next: "", confirm: "" });
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
@@ -59,9 +59,6 @@ export const SecurityCard: React.FC = () => {
       setMsg({ tone: "error", text: "We couldn't send the email. Please try again." });
     }
   };
-
-  const deleteText = encodeURIComponent(`Hi Gideon, please delete my CodeWithGideon account (${user?.email || ""}).`);
-  const deleteLink = whatsapp ? `${whatsapp}${whatsapp.includes("?") ? "&" : "?"}text=${deleteText}` : "";
 
   return (
     <Card as="section" aria-labelledby="account-security" className="space-y-4 p-5 sm:p-6">
@@ -110,17 +107,12 @@ export const SecurityCard: React.FC = () => {
         )
       ) : null}
 
-      <p className="border-t border-line pt-4 text-[13px] font-medium text-slate-500 dark:border-line-dark dark:text-slate-400">
-        Want your account and data deleted?{" "}
-        {deleteLink ? (
-          <a href={deleteLink} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-700 hover:underline dark:text-teal-300">
-            Ask Gideon on WhatsApp
-          </a>
-        ) : (
-          "Message Gideon"
-        )}
-        . Payment records are kept for accounting.
-      </p>
+      <div className="border-t border-line pt-4 dark:border-line-dark">
+        <button type="button" onClick={() => setDeleting(true)} className="text-sm font-bold text-red-600 hover:underline dark:text-red-400">
+          Delete my account
+        </button>
+      </div>
+      <DeleteAccountDialog open={deleting} onClose={() => setDeleting(false)} />
     </Card>
   );
 };

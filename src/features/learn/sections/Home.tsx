@@ -8,6 +8,7 @@ import { Avatar, Card, Notice, naira, plural } from "../../shared/ui";
 import { useStudent } from "../StudentDataContext";
 import { HomeHero } from "../HomeHero";
 import { RowsBone } from "../Skeleton";
+import { ClassTeaserCard } from "../components/ClassTeaserCard";
 import { GettingStarted } from "../components/GettingStarted";
 import { EmptyCard, LockedRow, RecordingCard, ResourceRow, SectionHead, SessionRow, UpdateRow } from "../ui";
 import { ago, greeting, sessionInfo } from "../time";
@@ -286,6 +287,8 @@ const Home: React.FC = () => {
             <UpdateRow key={m.id} title={m.title} body={m.body} time={ago((m as any).sentAt || (m as any).createdAt)} unread={s.isMessageUnread(m)} />
           ))}
         </ul>
+      ) : s.classTeaser ? (
+        <ClassTeaserCard />
       ) : (
         <EmptyCard icon={BookOpen} title="No updates yet">
           Announcements from Gideon show here and in the app.

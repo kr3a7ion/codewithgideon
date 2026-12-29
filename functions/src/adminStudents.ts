@@ -173,6 +173,36 @@ export const adminCreateStudent = onCall(async (request) => {
   return {uid, existingAccount, setPasswordLink};
 });
 
+/**
+ * Everything stored about a student except their sign-in: profile, payments,
+ * watch progress, notes, chats, messages and screenshots.
+ */
+export const removeStudentData = async (uid: string): Promise<string[]> => {
+  const removed: string[] = [];
+  await db.recursiveDelete(db.collection("users").doc(uid));
+  await db.collection("adminNotes").doc(uid).delete();
+  removed.push("profile, payments and watch progress");
+
+  // By owner, not by id: app v1.0 made one thread per class.
+  const [threads, messages, oldMessages] = await Promise.all([
+    db.collection("mentorThreads").where("studentUid", "==", uid).get(),
+    db.collection("contactMessages").where("auth.uid", "==", uid).get(),
+    db.collection("contactMessages").where("studentUid", "==", uid).get(),
+  ]);
+  for (const doc of [...threads.docs, ...messages.docs, ...oldMessages.docs]) {
+    await db.recursiveDelete(doc.ref);
+  }
+  removed.push("chat");
+
+  try {
+    await getStorage().bucket().deleteFiles({prefix: `mentor-uploads/${uid}/`});
+    removed.push("screenshots");
+  } catch (err) {
+    logger.error("removeStudentData: screenshots not deleted", {uid, err});
+  }
+  return removed;
+};
+
 export const adminDeleteStudent = onCall(async (request) => {
   const callerUid = await requireAdmin(request.auth?.uid);
   const uid = clean(request.data?.uid, 128);
@@ -186,21 +216,7 @@ export const adminDeleteStudent = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "That account is an admin.");
   }
 
-  const removed: string[] = [];
-  await db.recursiveDelete(db.collection("users").doc(uid));
-  await db.collection("adminNotes").doc(uid).delete();
-  removed.push("profile, payments and watch progress");
-
-  const threadId = `mentor_${uid.replace(/[^a-zA-Z0-9._-]+/g, "_")}`;
-  await db.recursiveDelete(db.collection("mentorThreads").doc(threadId));
-  removed.push("chat");
-
-  try {
-    await getStorage().bucket().deleteFiles({prefix: `mentor-uploads/${uid}/`});
-    removed.push("screenshots");
-  } catch (err) {
-    logger.warn("adminDeleteStudent: storage cleanup skipped", err);
-  }
+  const removed = await removeStudentData(uid);
 
   if (deleteAccount) {
     try {
